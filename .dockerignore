@@ -1,0 +1,11 @@
+
+.venv/
+venv/
+app/venv/
+app/.venv/
+__pycache__/
+*.pyc
+.git/
+.vscode/
+.env
+.env.*

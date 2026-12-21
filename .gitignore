@@ -1,0 +1,16 @@
+# Kubernetes credentials
+k8s/secret.yaml
+
+# Environment files
+.env
+.env.*
+
+# Python
+venv/
+.venv/
+app/venv/
+__pycache__/
+*.pyc
+
+# Editor
+.vscode/
