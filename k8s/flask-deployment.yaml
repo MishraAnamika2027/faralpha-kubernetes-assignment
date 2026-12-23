@@ -1,4 +1,3 @@
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,8 +14,8 @@ spec:
     spec:
       containers:
         - name: flask
-          image: faralpha-flask:1.0
-          imagePullPolicy: IfNotPresent
+          image: myselfalpha1/faralpha-flask:1.0
+          imagePullPolicy: Always
 
           ports:
             - containerPort: 5000
