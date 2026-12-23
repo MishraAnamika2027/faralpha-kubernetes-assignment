@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This project demonstrates containerization and deployment of a Flask-based REST API with MongoDB as the database, using Docker and Kubernetes (Minikube).
+This project demonstrates the containerization and deployment of a Flask-based REST API with MongoDB as the database, using Docker and Kubernetes (Minikube).
 
 The application supports inserting and retrieving JSON data, database health monitoring, persistent database storage, and horizontal pod autoscaling.
 
@@ -13,6 +13,7 @@ The application supports inserting and retrieving JSON data, database health mon
 - PyMongo
 - MongoDB 7
 - Docker
+- Docker Hub
 - Kubernetes
 - Minikube
 - Gunicorn
@@ -41,13 +42,15 @@ faralpha-kubernetes-assignment/
 │   ├── flask-service.yaml
 │   └── flask-hpa.yaml
 │
+├── submission-evidence/
+│
 ├── Dockerfile
 ├── .dockerignore
 ├── .gitignore
 └── README.md
 ```
 
-The real `k8s/secret.yaml` file is maintained locally and excluded from Git.
+The actual `k8s/secret.yaml` file is maintained locally and excluded from GitHub to protect database credentials. Only `secret.example.yaml` with placeholder values is included in the repository.
 
 ## Application API Endpoints
 
@@ -69,24 +72,40 @@ The real `k8s/secret.yaml` file is maintained locally and excluded from Git.
 
 ## Docker Configuration
 
-Build the Docker image:
+### Build the Docker Image
 
 ```powershell
 docker build -t faralpha-flask:1.0 .
 ```
 
-Verify:
+Verify the image:
 
 ```powershell
 docker images
 ```
 
-Load images into Minikube:
+### Docker Hub Image
+
+The Flask application image is published on Docker Hub.
+
+**Public Repository:**
+
+https://hub.docker.com/r/myselfalpha1/faralpha-flask
+
+**Docker Image:**
+
+`myselfalpha1/faralpha-flask:1.0`
+
+### Build, Tag and Push the Image
 
 ```powershell
-minikube image load faralpha-flask:1.0
-minikube image load mongo:7
+docker build -t faralpha-flask:1.0 .
+docker login
+docker tag faralpha-flask:1.0 myselfalpha1/faralpha-flask:1.0
+docker push myselfalpha1/faralpha-flask:1.0
 ```
+
+The image is publicly available and can be pulled by Kubernetes during deployment.
 
 ## Kubernetes Architecture
 
@@ -95,8 +114,10 @@ minikube image load mongo:7
 - Deployment name: `flask-app`
 - Initial replicas: 2
 - Container port: 5000
-- Image: `faralpha-flask:1.0`
+- Docker image: `myselfalpha1/faralpha-flask:1.0`
+- Image pull policy: `Always`
 - Readiness and liveness probes configured
+- CPU and memory requests and limits configured
 
 ### MongoDB StatefulSet
 
@@ -119,7 +140,7 @@ A Persistent Volume (PV) and Persistent Volume Claim (PVC) provide MongoDB stora
 | Storage class | manual |
 | Reclaim policy | Retain |
 
-The PV uses Minikube hostPath storage and is intended for local development.
+The PV uses Minikube hostPath storage. This configuration is intended for local development and testing rather than production environments.
 
 ### Kubernetes Services
 
@@ -129,17 +150,39 @@ The PV uses Minikube hostPath storage and is intended for local development.
 | flask-service | NodePort | 5000 |
 | Flask NodePort | External node port | 30080 |
 
-### Kubernetes DNS Resolution
+## Kubernetes DNS Resolution
 
-Flask communicates with MongoDB through its Kubernetes Service name:
+Flask communicates with MongoDB using its Kubernetes Service name:
 
 ```text
 mongodb:27017
 ```
 
-Kubernetes DNS resolves this Service name to the MongoDB Service endpoint. This avoids hardcoding Pod IP addresses and allows the application to communicate with MongoDB when Pods are recreated.
+Kubernetes DNS resolves the service name within the cluster. Since MongoDB uses a headless Service, DNS resolves the service to the IP address of its associated Pod rather than to a virtual ClusterIP.
 
-## Horizontal Pod Autoscaler
+The full DNS name within the default namespace is:
+
+```text
+mongodb.default.svc.cluster.local
+```
+
+Using Kubernetes DNS instead of hardcoding Pod IP addresses allows the application to communicate with MongoDB even when its Pod is recreated and receives a different IP address.
+
+### DNS and Connectivity Verification
+
+The following commands can be used to verify DNS resolution and connectivity from a Flask Pod:
+
+```powershell
+minikube kubectl -- exec deployment/flask-app -- python -c "import socket; print(socket.gethostbyname('mongodb'))"
+```
+
+Test MongoDB TCP connectivity:
+
+```powershell
+minikube kubectl -- exec deployment/flask-app -- python -c "import socket; socket.create_connection(('mongodb',27017),5); print('MongoDB connection successful')"
+```
+
+## Horizontal Pod Autoscaler (HPA)
 
 The Flask Deployment uses Kubernetes Horizontal Pod Autoscaler (autoscaling/v2).
 
@@ -172,12 +215,14 @@ minikube kubectl -- get hpa
 
 ## Resource Requests and Limits
 
+Resource requests define the minimum resources Kubernetes uses when scheduling a container. Resource limits define the maximum CPU and memory a container can consume.
+
 ### Flask Container
 
 | Resource | Request | Limit |
 |---|---:|---:|
 | CPU | 200m | 500m |
-| Memory | 250Mi | 512Mi |
+| Memory | 250Mi | 500Mi |
 
 ### MongoDB Container
 
@@ -186,22 +231,40 @@ minikube kubectl -- get hpa
 | CPU | 200m | 500m |
 | Memory | 250Mi | 500Mi |
 
-These values define the minimum scheduling requirements and maximum resource consumption configured for each container.
+These configurations help ensure predictable resource allocation and prevent containers from consuming excessive cluster resources.
 
 ## Deployment Instructions
 
-Start Minikube:
+### Prerequisites
+
+- Docker Desktop installed and running
+- Minikube installed
+- kubectl installed
+- Docker Hub account
+
+### Step 1: Start Minikube
 
 ```powershell
 minikube start --driver=docker
 ```
 
-Apply Kubernetes configurations from the project root.
+### Step 2: Prepare Kubernetes Secrets
 
-First, create the Secret locally with your own credentials. Do not commit the real Secret.
+Create the local `k8s/secret.yaml` using the structure in `k8s/secret.example.yaml`.
+
+Replace the placeholder credentials with your own credentials. Do not commit the actual Secret file to GitHub.
+
+Apply it:
 
 ```powershell
 minikube kubectl -- apply -f k8s/secret.yaml
+```
+
+### Step 3: Deploy MongoDB
+
+Apply the MongoDB configuration files:
+
+```powershell
 minikube kubectl -- apply -f k8s/configmap.yaml
 minikube kubectl -- apply -f k8s/mongodb-init.yaml
 minikube kubectl -- apply -f k8s/mongodb-pv.yaml
@@ -216,10 +279,19 @@ Wait for MongoDB:
 minikube kubectl -- rollout status statefulset/mongodb
 ```
 
-Deploy Flask:
+### Step 4: Deploy Flask
+
+The Flask image is pulled from the public Docker Hub repository using the image reference in `k8s/flask-deployment.yaml`.
+
+Apply the Flask Deployment:
 
 ```powershell
 minikube kubectl -- apply -f k8s/flask-deployment.yaml
+```
+
+Apply the Service and HPA:
+
+```powershell
 minikube kubectl -- apply -f k8s/flask-service.yaml
 minikube kubectl -- apply -f k8s/flask-hpa.yaml
 ```
@@ -230,9 +302,27 @@ Wait for Flask:
 minikube kubectl -- rollout status deployment/flask-app
 ```
 
-**Note:** Apply the individual configuration files as shown. Do not blindly apply the entire `k8s` directory because it also contains `secret.example.yaml`, which is only a template.
+### Step 5: Access the Flask Application
 
-## Verification Commands
+Forward the Flask Service to the local machine:
+
+```powershell
+minikube kubectl -- port-forward service/flask-service 8081:5000
+```
+
+Open the following URL:
+
+```text
+http://localhost:8081
+```
+
+Health check:
+
+```text
+http://localhost:8081/health
+```
+
+### Step 6: Verify Kubernetes Resources
 
 Check Pods:
 
@@ -270,55 +360,165 @@ Check CPU and memory metrics:
 minikube kubectl -- top pods
 ```
 
+**Note:** Apply the individual configuration files as shown. Do not blindly apply the entire `k8s` directory because it also contains `secret.example.yaml`, which is only a template.
+
 ## Testing and Validation
 
-The following tests have been performed during development:
+The following tests were performed during development:
 
 - Flask homepage and health endpoint testing.
 - MongoDB authenticated connection testing.
 - POST and GET API testing.
 - Docker image creation and container integration testing.
+- Docker Hub image publication.
+- Kubernetes deployment using the public Docker Hub image.
 - MongoDB StatefulSet deployment.
-- Flask Deployment with two replicas.
+- Flask Deployment with two initial replicas.
 - Persistent Volume and Persistent Volume Claim binding.
 - MongoDB application-user and administrator authentication.
-- HPA scale-up from two to four Flask replicas under generated traffic.
-- HPA scale-down from four to two replicas after stopping generated traffic.
+- Kubernetes DNS resolution and MongoDB service connectivity checks.
+- HPA scale-up from two to four Flask replicas under generated HTTP traffic.
+- HPA scale-down from four to two replicas after stopping the load generator.
 - Insertion and retrieval of test data through the Kubernetes Flask Service.
 
-Additional final verification should confirm MongoDB data availability after a Pod restart and Kubernetes DNS resolution.
+### Database Persistence Testing
+
+To verify data persistence, a test document was inserted into MongoDB through the Flask API.
+
+**Test document:**
+
+```json
+{
+  "name": "Persistence Test",
+  "project": "FarAlpha Kubernetes"
+}
+```
+
+The following steps were performed:
+
+1. Retrieved the test document before restarting MongoDB.
+2. Deleted the MongoDB Pod using:
+
+   ```powershell
+   minikube kubectl -- delete pod mongodb-0
+   ```
+
+3. Waited for Kubernetes to recreate the MongoDB Pod and reach the Ready state.
+4. Retrieved the same document again through the Flask `/data` endpoint.
+
+**Result:** The same document was successfully retrieved after the MongoDB Pod restarted, with its original timestamp. This confirms that the data persisted across the Pod restart while the PersistentVolume and PersistentVolumeClaim remained intact.
+
+### Horizontal Pod Autoscaling Testing
+
+The HPA was tested using a load generator that sent repeated HTTP requests to the Flask Service.
+
+**Configuration:**
+
+- Minimum replicas: 2
+- Maximum replicas: 5
+- Target CPU utilization: 70%
+
+**Observed results:**
+
+1. The Flask Deployment initially ran with two replicas.
+2. HTTP traffic was generated using a load generator.
+3. The HPA increased the Flask replicas from two to four.
+4. The load generator was stopped.
+5. The HPA scaled the replicas back down to two.
+
+**Result:** The Horizontal Pod Autoscaler demonstrated both scale-up and scale-down behavior under the tested load.
+
+## Submission Evidence
+
+The following screenshots document the deployment, Docker Hub publication, health check, and database persistence tests.
+
+### Kubernetes Deployment
+
+![Kubernetes Deployment](submission-evidence/08-dockerhub-kubernetes-deployment.webp)
+
+### Database Health Check
+
+![Database Health Check](submission-evidence/05-health-check.webp)
+
+### Docker Hub Repository
+
+![Docker Hub Repository](submission-evidence/06-docker-hub.webp)
+
+### Database Before MongoDB Restart
+
+![Database Before Restart](submission-evidence/09-data-before-restart.webp)
+
+### Database After MongoDB Restart
+
+![Database After Restart](submission-evidence/10-data-after-restart.webp)
+
+Additional HPA scale-up and scale-down screenshots should be included in this folder as supporting evidence.
 
 ## Security
 
 - MongoDB credentials are stored using Kubernetes Secrets.
-- Public repositories must not contain the actual `secret.yaml`.
+- The actual `secret.yaml` file is excluded from GitHub.
 - `secret.example.yaml` contains placeholder values for reference.
 - `.gitignore` excludes sensitive credentials.
 - MongoDB application access is limited to the `readWrite` role on `flask_db`.
+- The Docker Hub Flask image is publicly accessible and does not contain Kubernetes Secret values.
 
-## Design Choices
+## Design Choices and Alternatives Considered
 
-**MongoDB StatefulSet:** Used because MongoDB is a stateful workload requiring stable identity and persistent storage.
+### MongoDB StatefulSet
 
-**Persistent Volume and Claim:** Used to retain database data independently of the MongoDB Pod lifecycle.
+A StatefulSet was selected because MongoDB is a stateful workload that benefits from stable network identity and persistent storage.
 
-**Flask Deployment:** Used for stateless application replicas and rolling updates.
+**Alternative considered:** A Deployment could run MongoDB, but a StatefulSet provides more appropriate identity and storage management for a stateful application.
 
-**Kubernetes Services:** Provide stable communication between Flask and MongoDB and expose Flask through NodePort.
+### Persistent Volume and Persistent Volume Claim
 
-**ConfigMap and Secret:** Separate non-sensitive configuration from authentication credentials.
+A PV and PVC were used to retain database data independently of the MongoDB Pod lifecycle.
 
-**Horizontal Pod Autoscaler:** Automatically adjusts Flask replicas based on average CPU utilization.
+**Alternative considered:** Ephemeral container storage would be simpler, but data could be lost when the Pod is recreated. Persistent storage was therefore selected.
+
+### Flask Deployment
+
+A Deployment was selected for Flask because the API application is stateless and can run multiple interchangeable replicas.
+
+**Alternative considered:** A StatefulSet was unnecessary for the Flask application because it does not require stable Pod identity or individual persistent storage.
+
+### Kubernetes Services
+
+A headless Service was used for MongoDB, while a NodePort Service exposes Flask for local testing.
+
+**Alternative considered:** An Ingress could provide HTTP routing, but NodePort and port-forwarding are simpler for this Minikube assignment.
+
+### ConfigMap and Secret
+
+ConfigMaps store non-sensitive configuration, while Secrets store database authentication credentials.
+
+**Alternative considered:** Hardcoding the connection details in application code or YAML would make configuration less flexible and expose sensitive information.
+
+### Horizontal Pod Autoscaler
+
+CPU-based HPA was selected to demonstrate automatic adjustment of Flask replicas based on resource utilization.
+
+**Alternative considered:** Manual scaling would require an administrator to change replica counts and would not provide automatic scaling in response to load.
+
+### Minikube hostPath Storage
+
+A hostPath-backed Persistent Volume was used because the assignment runs on a local Minikube cluster.
+
+**Alternative considered:** A cloud-based persistent disk would be more appropriate for a production cluster but is unnecessary for this local development environment.
 
 ## Future Improvements
 
 - Use a managed MongoDB service or production-grade database replication.
-- Use an external container registry for image distribution.
+- Use production-grade persistent storage.
 - Implement MongoDB backup and recovery.
-- Add TLS and stronger production secret management.
+- Add TLS and stronger production Secret management.
 - Add application logging and monitoring.
-- Use a production-grade persistent storage solution.
+- Configure an Ingress for production-style HTTP routing.
+- Explore custom metrics-based autoscaling.
 
 ## Conclusion
 
-This project demonstrates the deployment of a containerized Flask and MongoDB application on Kubernetes using Minikube, including persistent storage, authenticated database access, service discovery, resource management and horizontal autoscaling.
+This project demonstrates the deployment of a containerized Flask and MongoDB application on Kubernetes using Minikube. It includes Docker image publication through Docker Hub, authenticated database access, persistent storage, Kubernetes service discovery, resource management, and horizontal pod autoscaling.
+
+The database persistence test confirmed that stored data remains available after a MongoDB Pod restart, and the HPA testing demonstrated automatic scaling under generated traffic.
