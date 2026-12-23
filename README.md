@@ -448,6 +448,7 @@ The following screenshots document the deployment, Docker Hub publication, healt
 
 ### Database After MongoDB Restart
 ![After Restart](submission-evidence/data-after-restart.png)
+
 Additional HPA scale-up and scale-down screenshots should be included in this folder as supporting evidence.
 
 ## Security
