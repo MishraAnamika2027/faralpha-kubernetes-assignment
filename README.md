@@ -435,19 +435,24 @@ The following screenshots document the deployment, Docker Hub publication, healt
 ## Submission Evidence
 
 ### Kubernetes Deployment
-![Kubernetes Deployment](submission-evidence/Kubernetes%20deployment.png)
+
+[![Kubernetes Deployment](Kubernetes%20deployment.png)](Kubernetes%20deployment.png)
 
 ### Database Health Check
-![Database Health Check](submission-evidence/Database%20health%20check.png)
+
+[![Database Health Check](Database%20health%20check.png)](Database%20health%20check.png)
 
 ### Docker Hub Repository
-![Docker Hub](submission-evidence/Docker%20Hub.png)
+
+[![Docker Hub](Docker%20Hub.png)](Docker%20Hub.png)
 
 ### Database Before MongoDB Restart
-![Before Restart](submission-evidence/data-before-restart.png)
+
+[![Before Restart](data-before-restart.png)](data-before-restart.png)
 
 ### Database After MongoDB Restart
-![After Restart](submission-evidence/data-after-restart.png)
+
+[![After Restart](data-after-restart.png)](data-after-restart.png)
 
 Additional HPA scale-up and scale-down screenshots should be included in this folder as supporting evidence.
 
