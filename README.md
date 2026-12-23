@@ -432,26 +432,22 @@ The HPA was tested using a load generator that sent repeated HTTP requests to th
 
 The following screenshots document the deployment, Docker Hub publication, health check, and database persistence tests.
 
-### Kubernetes Deployment
+## Submission Evidence
 
-![Kubernetes Deployment](submission-evidence/08-dockerhub-kubernetes-deployment.webp)
+### Kubernetes Deployment
+![Kubernetes Deployment](submission-evidence/Kubernetes%20deployment.png)
 
 ### Database Health Check
-
-![Database Health Check](submission-evidence/05-health-check.webp)
+![Database Health Check](submission-evidence/Database%20health%20check.png)
 
 ### Docker Hub Repository
-
-![Docker Hub Repository](submission-evidence/06-docker-hub.webp)
+![Docker Hub](submission-evidence/Docker%20Hub.png)
 
 ### Database Before MongoDB Restart
-
-![Database Before Restart](submission-evidence/09-data-before-restart.webp)
+![Before Restart](submission-evidence/data-before-restart.png)
 
 ### Database After MongoDB Restart
-
-![Database After Restart](submission-evidence/10-data-after-restart.webp)
-
+![After Restart](submission-evidence/data-after-restart.png)
 Additional HPA scale-up and scale-down screenshots should be included in this folder as supporting evidence.
 
 ## Security
